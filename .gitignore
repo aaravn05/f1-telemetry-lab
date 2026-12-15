@@ -1,0 +1,13 @@
+# Virtual environment and Python cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# FastF1 telemetry cache and local scratch experiments
+data/cache/
+f1_cache/
+experiments/
+*.pkl
+*.parquet
