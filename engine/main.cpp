@@ -48,7 +48,7 @@ int main()
     drawBox(2, 24, 116, 5);   // INPUTS / HISTORY
 
 
-drawText(" LIVE TELEMETRY ", 4, 4);
+drawText("LIVE TELEMETRY ", 4, 4);
 
 
 drawText("SPEED: " + speed_string + " KM/H", 5, 6);
@@ -62,6 +62,7 @@ drawText("Gear: " +gear_string+"", 5, 13);
 drawText("DRS: " +drs_string+"", 5, 14);
 
 drawText(" SPEED TRACE ", 46, 4);
+drawSpeedTrace(telemetry, i);
 
 
 drawText(" SESSION STATS ", 4, 17);
@@ -72,13 +73,15 @@ drawText("MIN SPEED: "+min_speed_string, 5, 20);
 
 
 drawText(" CIRCUIT ", 46, 14);
+drawTrackTrace(telemetry, i);
+
 
 drawText(" INPUTS / HISTORY ", 4, 24);
     
 
 
 
-drawSpeedTrace(telemetry, i);
+
     renderFrame();
    
 
@@ -86,7 +89,7 @@ drawSpeedTrace(telemetry, i);
     cout.flush();
     
 
-   this_thread::sleep_for(std::chrono::milliseconds(100));
+   this_thread::sleep_for(std::chrono::milliseconds(80));
     
     }
 

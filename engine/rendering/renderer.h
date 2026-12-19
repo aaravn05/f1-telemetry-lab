@@ -12,3 +12,7 @@ void renderFrame();
 void drawBox(int x, int y, int width, int height);
 
 void drawSpeedTrace(const std::vector<telemetryData>& telemetry, int i);
+
+void drawLine(int x0, int y0, int x1, int y1, const string& pixel);
+
+void drawTrackTrace(const vector<telemetryData>& telemetry, int i);

@@ -7,62 +7,62 @@ SESSION_KEY = 9586
 DRIVER_NUMBER = 1
 LAP_INDEX = 10  # zero-indexed -> lap 11
 
-# Get lap information
-laps_url = (
-    f"https://api.openf1.org/v1/laps?"
-    f"session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
+
+def fetch_json(url):
+    with urllib.request.urlopen(url) as response:
+        return json.load(response)
+
+
+# 1. Get lap window
+laps = fetch_json(
+    f"https://api.openf1.org/v1/laps?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
 )
-
-with urllib.request.urlopen(laps_url) as response:
-    laps = json.load(response)
-
 lap = laps[LAP_INDEX]
-
 start = datetime.fromisoformat(lap["date_start"])
 end = start + timedelta(seconds=lap["lap_duration"])
+print(f"Lap {lap['lap_number']} | {lap['lap_duration']}s | {start} -> {end}")
 
-print(
-    f"Lap {lap['lap_number']} | "
-    f"{lap['lap_duration']}s | "
-    f"{start} -> {end}"
+# 2. Fetch car telemetry and location data
+car_data = fetch_json(
+    f"https://api.openf1.org/v1/car_data?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
+)
+position_data = fetch_json(
+    f"https://api.openf1.org/v1/location?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
 )
 
-# Get all car telemetry for the session
-car_url = (
-    f"https://api.openf1.org/v1/car_data?"
-    f"session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
-)
-
-with urllib.request.urlopen(car_url) as response:
-    car_data = json.load(response)
-
-# Keep only samples belonging to the selected lap
+# 3. Filter both to Lap 11 and store parsed timestamps
 lap_data = []
-
 for sample in car_data:
-    sample_time = datetime.fromisoformat(sample["date"])
-
-    if start <= sample_time <= end:
+    t = datetime.fromisoformat(sample["date"])
+    if start <= t <= end:
+        sample["dt"] = t
         lap_data.append(sample)
 
-print("Telemetry samples:", len(lap_data))
+lap_positions = []
+for pos in position_data:
+    t = datetime.fromisoformat(pos["date"])
+    if start <= t <= end:
+        pos["dt"] = t
+        lap_positions.append(pos)
 
-# Export only what the C++ side currently cares about
+print(f"Telemetry samples: {len(lap_data)} | Position samples: {len(lap_positions)}")
+
+# 4. Match each car sample to the nearest timestamped (x, y)
+for sample in lap_data:
+    nearest = min(
+        lap_positions,
+        key=lambda pos: abs((pos["dt"] - sample["dt"]).total_seconds()),
+    )
+    sample["x"] = nearest["x"]
+    sample["y"] = nearest["y"]
+
+# 5. Export to CSV
 output_file = "data/monza_ver_lap11.csv"
-
 with open(output_file, "w", newline="") as file:
     writer = csv.writer(file)
-
     writer.writerow([
-        "date",
-        "speed",
-        "throttle",
-        "brake",
-        "rpm",
-        "gear",
-        "drs"
+        "date", "speed", "throttle", "brake", "rpm", "gear", "drs", "x", "y"
     ])
-
     for sample in lap_data:
         writer.writerow([
             sample["date"],
@@ -71,7 +71,9 @@ with open(output_file, "w", newline="") as file:
             sample["brake"],
             sample["rpm"],
             sample["n_gear"],
-            sample["drs"]
+            sample["drs"],
+            sample["x"],
+            sample["y"],
         ])
 
 print(f"Saved telemetry to {output_file}")

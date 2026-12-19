@@ -19,14 +19,14 @@ float max_speed;
 float min_speed;
 float average_speed;
 
+int min_x, max_x, min_y, max_y;
 
 
 
 
 
 
-
-//date,speed,throttle,brake,rpm,gear,drs
+//date,speed,throttle,brake,rpm,gear,drs,x,y
 
 
 
@@ -73,7 +73,15 @@ while (getline(file, line))
     getline(ss, value, ',');
     int drs=stoi(value);
 
-    telemetry.push_back({date_time, speed, throttle, brake, rpm, gear, drs, 0.0f});
+
+     getline(ss, value, ',');
+    int x=stoi(value);
+
+
+     getline(ss, value, ',');
+    int y=stoi(value);
+
+    telemetry.push_back({date_time, speed, throttle, brake, rpm, gear, drs, 0.0f, x, y});
 
 }
 }
@@ -102,11 +110,17 @@ void calculateTelemetry()
         max_speed = telemetry[0].speed;
         float sum = 0;
         float acceleration;
+
+        min_x = telemetry[0].x;
+        max_x = telemetry[0].x;
+
+        min_y = telemetry[0].y;
+        max_y = telemetry[0].y;
+
      for(int i =0; i<telemetry.size(); i++) 
     {    
         
 
-        
         double date = convertDate(telemetry[i].date);
         
 
@@ -114,13 +128,34 @@ void calculateTelemetry()
      sum = sum + telemetry[i].speed;
     
 
-    
+
         if (telemetry[i].speed < min_speed) {
             min_speed= telemetry[i].speed;
         }
         
         if (telemetry[i].speed > max_speed) {
             max_speed = telemetry[i].speed;
+        }
+
+
+
+        if (telemetry[i].x < min_x) {
+            min_x= telemetry[i].x;
+        }
+        
+        if (telemetry[i].x > max_x) {
+            max_x = telemetry[i].x;
+        }
+
+
+
+
+        if (telemetry[i].y < min_y) {
+            min_y= telemetry[i].y;
+        }
+        
+        if (telemetry[i].y > max_y) {
+            max_y = telemetry[i].y;
         }
     
         if(i+1<telemetry.size()){
@@ -140,10 +175,8 @@ void calculateTelemetry()
          
         }
 
-        average_speed = sum / telemetry.size();
-          
-
     }
+     average_speed = sum / telemetry.size();
 }
 
    
