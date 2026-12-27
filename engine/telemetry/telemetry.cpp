@@ -47,9 +47,16 @@ string line;
 // throw away header
 getline(file, line);
 
+if (!file.is_open())
+    {
+        cerr << "...\n"; return; 
+    }
+
+    
+
 while (getline(file, line))
 {
-    if (!file.is_open())
+   
     if (line.empty()) continue;
 
     stringstream ss(line);

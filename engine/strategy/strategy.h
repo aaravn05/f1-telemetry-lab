@@ -30,3 +30,6 @@ struct strategyData
 };
 
 extern vector <strategyData> strategy;
+vector<strategyData> getDriverStrategy(const string& circuit, const string& driver);
+
+string getPitCall(float pit_probability);

@@ -1,6 +1,6 @@
 #include "rendering/renderer.h"
 #include "telemetry/telemetry.h"
-//#include "strategy/strategy.h"
+#include "strategy/strategy.h"
 #include <iostream>
 #include <vector>
 #include <algorithm>
@@ -12,8 +12,10 @@ using namespace std;
 int main()
 {
 
+
     parseCSV();
-   // parseStrategyCSV();
+   parseStrategyCSV();
+   vector<strategyData> driverStrategy = getDriverStrategy("Italy", "VER"); 
     calculateTelemetry();
 
     cout << "\033[2J\033[H";
@@ -34,6 +36,8 @@ int main()
     string throttle_string = std::to_string(telemetry[i].throttle);
      string brake_string = std::to_string(telemetry[i].brake);
 
+     int sIdx = (i * driverStrategy.size()) / telemetry.size();
+
     setupFrame();
     
     
@@ -41,6 +45,9 @@ int main()
     drawText("F1 TELEMETRY LAB", 4, 1);
     drawText("MONZA | VER | LAP 11 | MEDIUM", 4, 2);
 
+
+    
+    
 // Top row
     drawBox(2, 4, 40, 12);     // LIVE TELEMETRY
     drawBox(44, 4, 74, 9);    // SPEED TRACE
@@ -50,7 +57,11 @@ int main()
     drawBox(44, 14, 74, 9);   // CIRCUIT
 
 // Bottom
-    drawBox(2, 24, 116, 6);   // INPUTS / HISTORY
+    drawBox(2, 24, 26, 6);   // INPUTS / HISTORY
+
+    drawBox(30, 24, 26, 6);  //ML
+
+    
 
 
 drawText("LIVE TELEMETRY ", 4, 4);
@@ -93,6 +104,15 @@ drawText("Brake: "+brake_string, 5, 25);
 inputBar(telemetry[i].brake, 5, 26);
 drawText("Throttle: "+throttle_string, 5, 27);
 inputBar(telemetry[i].throttle, 5, 28);
+
+
+drawText(" ML and STRATEGY ",32, 24);
+drawText(strategy[i].compound, 32, 25);
+drawText(to_string(strategy[i].tyre_life), 32, 26);
+
+string pit_call=getPitCall(strategy[i].pit_probability);
+drawText("Pit Call:"+pit_call, 32, 27);
+
 
 
 

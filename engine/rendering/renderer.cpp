@@ -18,21 +18,23 @@ int const width=120;
 
 //emptyframebuffer and borders
 void setupFrame()
-
 {
+    string color = "\033[90m";
+    string reset = "\033[0m";
+
     for (int y = 0; y < height; y++)
     {
 
     
     for (int x = 0; x < width; x++)
     {
-        framebuffer[y][x] = " " ;
+        framebuffer[y][x] = color+" "+reset;
     }
 }
     
     for (int x = 0; x < width; x++)
     {
-        framebuffer[0][x]="─";
+        framebuffer[0][x]=color+"─"+reset;
         
     }
     
@@ -40,39 +42,44 @@ void setupFrame()
     for (int y = 1; y < height-1; y++)
     {
 
-        framebuffer[y][0]="│";
-            framebuffer[y][width-1]="│";
+        framebuffer[y][0]=color+"│"+reset;
+            framebuffer[y][width-1]=color+"│"+reset;
         
     }
     
 
     for (int x = 0; x < width ; x++)
     {
-        framebuffer[height-1][x]="─";
+        framebuffer[height-1][x]=color+"─"+reset;
     }
   
 
 
-       framebuffer[0][0]="╭";
-     framebuffer[0][width-1]="╮";
-     framebuffer[height-1][0]="╰";
-     framebuffer[height-1][width-1]="╯";
+       framebuffer[0][0]=color+"╭";
+     framebuffer[0][width-1]=color+"╮";
+     framebuffer[height-1][0]=color+"╰";
+     framebuffer[height-1][width-1]=color+"╯"+reset;
 
 
 }
 
 void renderFrame()
-
 {
+
+    string print;
 
     for(int y=0; y<height; y++)
     {
         for(int x=0; x<width; x++)
         {
-            cout<<framebuffer[y][x];
+            print+= framebuffer[y][x];
+           
         }
-        cout<<"\n";
+         print+="\n";
+        
     }
+
+    cout<<print<<flush;
  
 }
 
@@ -87,32 +94,42 @@ void drawText(string input, int x, int y)
 
 void drawBox(int x, int y, int width, int height)
 {
+
+    string color = "\033[90m";
+    string reset = "\033[0m";
+    
 for (int dx = 0; dx < width; dx++)
     {
-        framebuffer[y][x+dx]="─";
+        
+        framebuffer[y][x+dx]=color+"─"+reset;
         
     }
     
     for (int dy = 1; dy < height-1; dy++)
     {
 
-        framebuffer[y+dy][x]="│";
-           framebuffer[y+dy][x+width-1]="│";
+        
+        framebuffer[y+dy][x]=color+"│";
+           framebuffer[y+dy][x+width-1]=color+"│"+reset;
         
     }
 
 
     for (int dx = 0; dx < width ; dx++)
     {
-        framebuffer[y+height-1][x+dx]="─";
+        
+        framebuffer[y+height-1][x+dx]=color+"─"+reset;
     }
 
 
 
-       framebuffer[y][x]="╭";
-     framebuffer[y][x+width-1]="╮";
-     framebuffer[y+height-1][x]="╰";
-     framebuffer[y+height-1][x+width-1]="╯";
+
+       framebuffer[y][x]=color+"╭"+reset;
+     framebuffer[y][x+width-1]=color+"╮"+reset;
+     framebuffer[y+height-1][x]=color+"╰"+reset;
+     framebuffer[y+height-1][x+width-1]=color+"╯"+reset;
+
+     
 
 
 

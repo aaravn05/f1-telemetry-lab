@@ -24,13 +24,15 @@ string line;
 // throw away header
 getline(file, line);
 
-while (getline(file, line))
-{
-
-    if (!file.is_open())
+if (!file.is_open())
     {
         cerr << "...\n"; return; 
     }
+
+while (getline(file, line))
+{
+
+   
 
     if (line.empty()) continue;
 
@@ -101,19 +103,49 @@ while (getline(file, line))
 }
 }
 
-void getPitCall(int pit_probability)
+string getPitCall(float pit_probability)
 {
-if(pit_probability<=0.30)
+    
+string pit_call;
+
+if(pit_probability>=0.70)
 {
-    cout<<"Pit early";
+    
+    pit_call="Box now";
 }
-else if(pit_probability<=0.50)
+else if(pit_probability>=0.50)
 {
-    cout<<"Balance";
+    pit_call="Balance";
 }
-else if(pit_probability<=0.70)
+else if(pit_probability>=0.30)
 {
-    cout<<"Box now";
+    pit_call="Aggressive Undercut";
+}
+else
+{
+    pit_call="Stay Out";
 }
 
+return pit_call;
 }
+
+vector <strategyData> getDriverStrategy(const string& circuit, const string& driver)
+{
+
+    vector <strategyData> parsed;
+
+    for(int i=0; i<strategy.size(); i++)
+    {
+        if(strategy[i].circuit==circuit && strategy[i].driver==driver)
+        {
+            parsed.push_back(strategy[i]);
+        }
+    }
+
+
+    return parsed;
+}
+
+
+
+
