@@ -6,6 +6,7 @@ using namespace std;
 
 void speedBar(float speed, int x, int y);
 void accelerationBar(float acceleration, int x, int y);
+void inputBar(float input, int x, int y);
 void setupFrame();
 void drawText(string input, int x, int y);
 void renderFrame();

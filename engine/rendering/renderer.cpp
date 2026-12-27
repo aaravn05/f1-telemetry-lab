@@ -32,7 +32,7 @@ void setupFrame()
     
     for (int x = 0; x < width; x++)
     {
-        framebuffer[0][x]='-';
+        framebuffer[0][x]="─";
         
     }
     
@@ -40,23 +40,23 @@ void setupFrame()
     for (int y = 1; y < height-1; y++)
     {
 
-        framebuffer[y][0]='|';
-            framebuffer[y][width-1]='|';
+        framebuffer[y][0]="│";
+            framebuffer[y][width-1]="│";
         
     }
     
 
     for (int x = 0; x < width ; x++)
     {
-        framebuffer[height-1][x]='-';
+        framebuffer[height-1][x]="─";
     }
   
 
 
-       framebuffer[0][0]='+';
-     framebuffer[0][width-1]='+';
-     framebuffer[height-1][0]='+';
-     framebuffer[height-1][width-1]='+';
+       framebuffer[0][0]="╭";
+     framebuffer[0][width-1]="╮";
+     framebuffer[height-1][0]="╰";
+     framebuffer[height-1][width-1]="╯";
 
 
 }
@@ -89,23 +89,33 @@ void drawBox(int x, int y, int width, int height)
 {
 for (int dx = 0; dx < width; dx++)
     {
-        framebuffer[y][x+dx]='-';
+        framebuffer[y][x+dx]="─";
         
     }
     
     for (int dy = 1; dy < height-1; dy++)
     {
 
-        framebuffer[y+dy][x]='|';
-           framebuffer[y+dy][x+width-1]='|';
+        framebuffer[y+dy][x]="│";
+           framebuffer[y+dy][x+width-1]="│";
         
     }
 
 
     for (int dx = 0; dx < width ; dx++)
     {
-        framebuffer[y+height-1][x+dx]='-';
+        framebuffer[y+height-1][x+dx]="─";
     }
+
+
+
+       framebuffer[y][x]="╭";
+     framebuffer[y][x+width-1]="╮";
+     framebuffer[y+height-1][x]="╰";
+     framebuffer[y+height-1][x+width-1]="╯";
+
+
+
 }
 
 void speedBar(float speed, int x, int y)
@@ -135,7 +145,7 @@ else
 }
 
 //▁ ▂ ▃ ▄ ▅ ▆ ▇ █
-string speedpixels[] = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
+string speed_pixels[] = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
 
 
 string bar="";
@@ -143,7 +153,7 @@ int filled = (speed/400)*32;
 
 for (int i = 0; i < 32; i++)
 {
-    pixel = speedpixels[i/4];
+    pixel = speed_pixels[i/4];
    
     if (i < filled)
         framebuffer[y][x + i] = color + pixel + reset;
@@ -171,7 +181,7 @@ else if (acceleration <= 0)
     color = red;
 }
 
-string bar="";
+
 int filled =(abs(acceleration) / 15.0) * 16;
 
 if (filled > 16)
@@ -210,6 +220,32 @@ else if (acceleration <0)
 
 }
 
+//brake and throttle
+void inputBar(float input, int x, int y)
+{
+
+   
+    string reset  = "\033[0m";
+    string color = "\033[38;5;123m";
+    int filled = (input/10);
+
+for (int i = 0; i < 10; i++)
+{
+     if (i < filled)
+     {
+        framebuffer[y][x + i] = color + "█" + reset; 
+     }
+    else
+    {
+        color = "\033[90m";
+        framebuffer[y][x + i] = color + "░" + reset; 
+    }
+    
+
+}
+}
+
+
 void drawSpeedTrace(const vector<telemetryData>& telemetry, int i)  
 
 {
@@ -223,21 +259,21 @@ void drawSpeedTrace(const vector<telemetryData>& telemetry, int i)
 
     for(int j = 0; j<=i; j ++)
     {
-        int graphX = 46 + (j * 69) / (telemetry.size() - 1);
+        int graph_x = 47 + (j * 69) / (telemetry.size() - 1);
         float normalized = telemetry[j].speed / 400.0f;
-        int graphY = 11 - int(normalized * 5);
+        int graph_y = 11 - int(normalized * 5);
 
         string traceLine = color+"·"+reset;
         if(j>0)
-        drawLine(prevX, prevY, graphX, graphY, traceLine);
+        drawLine(prevX, prevY, graph_x, graph_y, traceLine);
         if (j == i)
         {
             
-            framebuffer[graphY][graphX] = color + "●" + reset;
+            framebuffer[graph_y][graph_x] = color + "●" + reset;
         }
     
-        prevX=graphX;
-        prevY=graphY;
+        prevX=graph_x;
+        prevY=graph_y;
         
     }
 }
@@ -283,11 +319,14 @@ void drawTrackTrace(const vector<telemetryData>& telemetry, int i)
 {
      
         
+    
+   
+
      string color = "\033[90m";
     string reset  = "\033[0m";
 
-    int prevX = 0;
-    int prevY = 0;
+    int prev_x = 0;
+    int prev_y = 0;
 
     
     //track
@@ -300,16 +339,35 @@ void drawTrackTrace(const vector<telemetryData>& telemetry, int i)
   
         int track_y = 21 - int(norm_x * 6);
 
-        string traceLine = color+"."+reset;
+       
+
+        string traceLine = color+"▀"+reset;
         if(j>0)
-        drawLine(prevX, prevY, track_x, track_y, traceLine);
-    
-        prevX=track_x;
-        prevY=track_y;
+        drawLine(prev_x, prev_y, track_x, track_y, traceLine);
+
+        prev_x=track_x;
+        prev_y=track_y;
     }
 
     //car
 
+   
+    
+        float norm_x = float(telemetry[i].x - min_x) / (max_x - min_x);
+        float norm_y = float(telemetry[i].y - min_y) / (max_y - min_y);
+
+        int car_x = 114 - int(norm_y * 69);
+  
+        int car_y = 21 - int(norm_x * 6);
+
+        color="\033[0;91m";
+        framebuffer[car_y][car_x] = color + "●" + reset;
+
 
 
     }
+
+   bool grid()
+   {
+    return false;
+   }

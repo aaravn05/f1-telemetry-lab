@@ -40,6 +40,8 @@ void parseCSV()
 {
 ifstream file("data/monza_ver_lap11.csv");
 
+
+
 string line;
 
 // throw away header
@@ -47,6 +49,9 @@ getline(file, line);
 
 while (getline(file, line))
 {
+    if (!file.is_open())
+    if (line.empty()) continue;
+
     stringstream ss(line);
     string value;
 
@@ -120,10 +125,6 @@ void calculateTelemetry()
      for(int i =0; i<telemetry.size(); i++) 
     {    
         
-
-        double date = convertDate(telemetry[i].date);
-        
-
 
      sum = sum + telemetry[i].speed;
     

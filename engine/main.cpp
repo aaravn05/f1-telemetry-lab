@@ -1,5 +1,6 @@
 #include "rendering/renderer.h"
 #include "telemetry/telemetry.h"
+//#include "strategy/strategy.h"
 #include <iostream>
 #include <vector>
 #include <algorithm>
@@ -12,6 +13,7 @@ int main()
 {
 
     parseCSV();
+   // parseStrategyCSV();
     calculateTelemetry();
 
     cout << "\033[2J\033[H";
@@ -25,16 +27,19 @@ int main()
     string acceleration_string = std::to_string((int)telemetry[i].acceleration);
     string max_speed_string =  std::to_string((int)max_speed);
     string min_speed_string =  std::to_string((int)min_speed);
+    string average_speed_string =  std::to_string((int)average_speed);
     string rpm_string= std::to_string(telemetry[i].rpm);
     string gear_string = std::to_string(telemetry[i].gear);
      string drs_string = std::to_string(telemetry[i].drs);
-   
+    string throttle_string = std::to_string(telemetry[i].throttle);
+     string brake_string = std::to_string(telemetry[i].brake);
+
     setupFrame();
     
     
 
     drawText("F1 TELEMETRY LAB", 4, 1);
-    drawText("MONZA | VER | LAP 18 | MEDIUM", 4, 2);
+    drawText("MONZA | VER | LAP 11 | MEDIUM", 4, 2);
 
 // Top row
     drawBox(2, 4, 40, 12);     // LIVE TELEMETRY
@@ -45,7 +50,7 @@ int main()
     drawBox(44, 14, 74, 9);   // CIRCUIT
 
 // Bottom
-    drawBox(2, 24, 116, 5);   // INPUTS / HISTORY
+    drawBox(2, 24, 116, 6);   // INPUTS / HISTORY
 
 
 drawText("LIVE TELEMETRY ", 4, 4);
@@ -61,13 +66,20 @@ drawText("RPM: " +rpm_string+"", 5, 12);
 drawText("Gear: " +gear_string+"", 5, 13);
 drawText("DRS: " +drs_string+"", 5, 14);
 
+
 drawText(" SPEED TRACE ", 46, 4);
+drawText("360", 43, 5);
+drawText("240", 43, 7);
+drawText("120", 43, 9);
+drawText("0", 44, 11);
+
 drawSpeedTrace(telemetry, i);
 
 
 drawText(" SESSION STATS ", 4, 17);
-drawText("MAX SPEED: "+max_speed_string+"", 5, 19);
-drawText("MIN SPEED: "+min_speed_string, 5, 20);
+drawText("MAX SPEED: "+max_speed_string+"", 5, 18);
+drawText("MIN SPEED: "+min_speed_string, 5, 19);
+drawText("AVG SPEED: "+average_speed_string, 5, 20);
 
 
 
@@ -77,7 +89,11 @@ drawTrackTrace(telemetry, i);
 
 
 drawText(" INPUTS / HISTORY ", 4, 24);
-    
+drawText("Brake: "+brake_string, 5, 25);
+inputBar(telemetry[i].brake, 5, 26);
+drawText("Throttle: "+throttle_string, 5, 27);
+inputBar(telemetry[i].throttle, 5, 28);
+
 
 
 
