@@ -9,7 +9,7 @@
 using namespace std;
 
 
-int const height=40;
+int const height=50;
 int const width=120;
 
 
@@ -296,6 +296,17 @@ void drawSpeedTrace(const vector<telemetryData>& telemetry, int i)
 }
 
 
+    
+ 
+string toUTF8(int cp)
+{
+    string s;
+    s += char(0xE0 | (cp >> 12));
+    s += char(0x80 | ((cp >> 6) & 0x3F));
+    s += char(0x80 | (cp & 0x3F));
+    return s;
+}
+
 //Bresenham
 void drawLine(int x0, int y0, int x1, int y1, const string& pixel)
 {
@@ -331,60 +342,113 @@ void drawLine(int x0, int y0, int x1, int y1, const string& pixel)
 
 }
 
+int grid[23][70] = {};
 
-void drawTrackTrace(const vector<telemetryData>& telemetry, int i)
+//braile gfx
+void drawLine(int x0, int y0, int x1, int y1, int grid[23][70])
+{
+
+int braille_map[4][2]={{0x01, 0x08},
+             {0x02, 0x10},
+             {0x04, 0x20},
+             {0x40, 0x80}};
+
+int braille_char_offset = 0x2800;
+
+    int dx = abs(x1 - x0);
+    int sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0);
+    int sy = y0 < y1 ? 1 : -1;
+    int error = dx + dy;
+    
+    while(true)
+    {
+          if (x0 >= 0 && x0 < 140 && y0 >= 0 && y0 < 92)
+            grid[y0 / 4][x0 / 2] |= braille_map[y0 % 4][x0 % 2];
+    
+        int e2 = 2 * error;
+        if (e2 >= dy)
+        {
+            if (x0 == x1)
+            break;
+
+            error = error + dy;
+            x0 = x0 + sx;
+    }
+        if (e2 <= dx)
+        {
+            if (y0 == y1)
+            break;
+
+            error = error + dx;
+            y0 = y0 + sy;
+        }
+    }
+
+}
+
+void drawTrackTrace(const vector<telemetryData>& telemetry, int i, int x , int y)
 {
      
-        
-    
-   
+int grid[23][70] = {};
+string cellColor[23][70] = {};
+
 
      string color = "\033[90m";
     string reset  = "\033[0m";
 
     int prev_x = 0;
     int prev_y = 0;
+    int first_x = 0;
+    int first_y=0;
 
-    
+    float norm_x = float(telemetry[i].x - min_x) / (max_x - min_x);
+        float norm_y = float(telemetry[i].y - min_y) / (max_y - min_y);
+
+    int px = 139 - int(norm_y * 139);
+    int py = 71 - int(norm_x * 71);
+
     //track
     for(int j = 0; j<=telemetry.size()-1; j ++)
     {
+        
         float norm_x = float(telemetry[j].x - min_x) / (max_x - min_x);
         float norm_y = float(telemetry[j].y - min_y) / (max_y - min_y);
 
-        int track_x = 114 - int(norm_y * 69);
-  
-        int track_y = 21 - int(norm_x * 6);
+        int jx = 139 - int(norm_y * 139);
+        int jy = 71 - int(norm_x * 71);
 
-       
+       if (j == 0) { first_x = jx; first_y = jy; }
+        else        { drawLine(prev_x, prev_y, jx, jy, grid);}
 
-        string traceLine = color+"▀"+reset;
-        if(j>0)
-        drawLine(prev_x, prev_y, track_x, track_y, traceLine);
+    
 
-        prev_x=track_x;
-        prev_y=track_y;
+        prev_x=jx;
+        prev_y=jy;
+    }
+    drawLine(prev_x, prev_y, first_x, first_y, grid); 
+     
+
+
+    for (int cy = 0; cy < 23; cy++)
+    {
+        for (int cx = 0; cx < 70; cx++)
+        {
+            if (grid[cy][cx] != 0)
+                framebuffer[y + cy][x + cx] = color + toUTF8(0x2800 + grid[cy][cx]) + reset;
+        }
     }
 
     //car
 
    
-    
-        float norm_x = float(telemetry[i].x - min_x) / (max_x - min_x);
-        float norm_y = float(telemetry[i].y - min_y) / (max_y - min_y);
 
-        int car_x = 114 - int(norm_y * 69);
-  
-        int car_y = 21 - int(norm_x * 6);
+    int car_px = 139 - int(norm_y * 139);
+    int car_py = 71 - int(norm_x * 71);
 
-        color="\033[0;91m";
-        framebuffer[car_y][car_x] = color + "●" + reset;
+    framebuffer[y + car_py / 4][x + car_px / 2] = "\033[0;91m▪" + reset;
+
+        
+    } 
 
 
-
-    }
-
-   bool grid()
-   {
-    return false;
-   }

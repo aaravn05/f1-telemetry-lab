@@ -38,7 +38,7 @@ vector<telemetryData> telemetry;
 
 void parseCSV()
 {
-ifstream file("data/monza_ver_lap11.csv");
+ifstream file("data/track_driver_lap.csv");
 
 
 
@@ -52,7 +52,7 @@ if (!file.is_open())
         cerr << "...\n"; return; 
     }
 
-    
+
 
 while (getline(file, line))
 {

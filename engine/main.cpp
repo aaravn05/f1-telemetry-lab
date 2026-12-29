@@ -15,7 +15,7 @@ int main()
 
     parseCSV();
    parseStrategyCSV();
-   vector<strategyData> driverStrategy = getDriverStrategy("Italy", "VER"); 
+   vector<strategyData> driverStrategy = getDriverStrategy("Hungary", "VER"); 
     calculateTelemetry();
 
     cout << "\033[2J\033[H";
@@ -41,79 +41,95 @@ int main()
     setupFrame();
     
     
+//x,y,w,h
+//text x y
+ //box and text dimensions
+struct dimensions{
+    int x,y,w,h = 0;
+};
 
-    drawText("F1 TELEMETRY LAB", 4, 1);
-    drawText("MONZA | VER | LAP 11 | MEDIUM", 4, 2);
+//box is 120 and 50 and 1 char borders so 118 and 48
+int center =sizeof("F1 TELEMETRY LAB")-1;
+drawText("F1 TELEMETRY LAB", 59-center/2, 1);
+
+center =sizeof("MONZA | VER | LAP 11 | MEDIUM")-1;
+drawText("MONZA | VER | LAP 11 | MEDIUM", 59-center/2, 2);
 
 
     
     
-// Top row
-    drawBox(2, 4, 40, 12);     // LIVE TELEMETRY
-    drawBox(44, 4, 74, 9);    // SPEED TRACE
-
-// Middle row
-    drawBox(2, 17, 40, 5);    // SESSION STATS
-    drawBox(44, 14, 74, 9);   // CIRCUIT
-
-// Bottom
-    drawBox(2, 24, 26, 6);   // INPUTS / HISTORY
-
-    drawBox(30, 24, 26, 6);  //ML
-
     
+   
+   
+    
+   
+    
+    
+    
+dimensions live = {2,4,40,12};
+drawBox(live.x, live.y, live.w, live.h);   
+drawText(" LIVE TELEMETRY ", live.x+2, live.y);
+drawText("SPEED: " + speed_string + " KM/H", live.x+3, live.y+2);
+speedBar(telemetry[i].speed, live.x+3, live.y+3);
+drawText("ACCEL: " + acceleration_string + " M/S2", live.x+3, live.y+5);
+accelerationBar(telemetry[i].acceleration, live.x+3, live.y+6);
+drawText("RPM: " + rpm_string, live.x+3, live.y+8);
+drawText("Gear: " + gear_string, live.x+3, live.y+9);
+drawText("DRS: " + drs_string, live.x+3, live.y+10);
 
 
-drawText("LIVE TELEMETRY ", 4, 4);
 
-
-drawText("SPEED: " + speed_string + " KM/H", 5, 6);
-speedBar(telemetry[i].speed, 5, 7);
-
-drawText("ACCEL: " + acceleration_string + " M/S2", 5, 9);
-accelerationBar(telemetry[i].acceleration, 5, 10);
-
-drawText("RPM: " +rpm_string+"", 5, 12);
-drawText("Gear: " +gear_string+"", 5, 13);
-drawText("DRS: " +drs_string+"", 5, 14);
-
-
-drawText(" SPEED TRACE ", 46, 4);
-drawText("360", 43, 5);
-drawText("240", 43, 7);
-drawText("120", 43, 9);
-drawText("0", 44, 11);
-
+dimensions speed = {44, 4, 74, 12};
+drawBox(speed.x, speed.y, speed.w, speed.h);   
+drawText(" SPEED TRACE ", speed.x+2, speed.y);
+drawText("360", speed.x, speed.y+1);
+drawText("240", speed.x, speed.y+3);
+drawText("120", speed.x, speed.y+5);
+drawText("0",   speed.x, speed.y+7);
 drawSpeedTrace(telemetry, i);
 
 
-drawText(" SESSION STATS ", 4, 17);
-drawText("MAX SPEED: "+max_speed_string+"", 5, 18);
-drawText("MIN SPEED: "+min_speed_string, 5, 19);
-drawText("AVG SPEED: "+average_speed_string, 5, 20);
+dimensions session = {2, 17, 20, 6};
+drawBox(session.x, session.y, session.w, session.h);    
+drawText(" SESSION ", session.x+2, session.y);
+drawText("MAX: " + max_speed_string + " KM/H", session.x+2, session.y+1);
+drawText("MIN: " + min_speed_string + " KM/H", session.x+2, session.y+2);
+drawText("AVG: " + average_speed_string + " KM/H", session.x+2, session.y+3);
+
+
+dimensions inputs ={23, 17, 19, 6};
+ drawBox(inputs.x, inputs.y, inputs.w, inputs.h);    
+drawText(" INPUTS ", inputs.x+2, inputs.y);
+drawText("Brake: " + brake_string, inputs.x+2, inputs.y+1);
+inputBar(telemetry[i].brake, inputs.x+2, inputs.y+2);
+drawText("Throttle: " + throttle_string, inputs.x+2, inputs.y+3);
+inputBar(telemetry[i].throttle, inputs.x+2, inputs.y+4);
+
+
+dimensions ml = {43, 17, 40, 6};
+drawBox(ml.x, ml.y, ml.w, ml.h);     // ML STRATEGY
+drawText(" ML STRATEGY ", ml.x+2, ml.y);
+if (!driverStrategy.empty())
+{
+    const auto& s = driverStrategy[sIdx];
+    char buf[40];
+    snprintf(buf, sizeof(buf), "DEG: %+.2fs | PIT PROB: %d%%", s.current_degradation, (int)(s.pit_probability * 100));
+    drawText("LAP " + to_string((int)s.lap_number) + " | " + s.compound + " | AGE: " + to_string((int)s.tyre_life), ml.x+1, ml.y+1);
+    drawText(buf, ml.x+1, ml.y+2);
+    drawText("CALL: " + getPitCall(s.pit_probability), ml.x+1, ml.y+3);
+}
+
+
+dimensions circuit ={2, 24, 74, 25};
+drawBox(circuit.x, circuit.y, circuit.w, circuit.h);   // CIRCUIT
+drawText(" CIRCUIT ", circuit.x+2, circuit.y);
+drawTrackTrace(telemetry, i, circuit.x+2, circuit.y+2);
 
 
 
 
-drawText(" CIRCUIT ", 46, 14);
-drawTrackTrace(telemetry, i);
-
-
-drawText(" INPUTS / HISTORY ", 4, 24);
-drawText("Brake: "+brake_string, 5, 25);
-inputBar(telemetry[i].brake, 5, 26);
-drawText("Throttle: "+throttle_string, 5, 27);
-inputBar(telemetry[i].throttle, 5, 28);
-
-
-drawText(" ML and STRATEGY ",32, 24);
-drawText(strategy[i].compound, 32, 25);
-drawText(to_string(strategy[i].tyre_life), 32, 26);
-
-string pit_call=getPitCall(strategy[i].pit_probability);
-drawText("Pit Call:"+pit_call, 32, 27);
-
-
+//drawText(" MONTE CARLO ", 4, 32);
+//drawBox(2, 32, 40, 7);     // MONTE CARLO
 
 
 
