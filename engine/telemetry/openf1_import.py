@@ -1,79 +1,206 @@
-import urllib.request
-import json
+import argparse
 import csv
+import json
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta
 
-SESSION_KEY = 9928
+SESSION_KEY = 9939
 DRIVER_NUMBER = 1
 LAP_INDEX = 10  # zero-indexed -> lap 11
 
 
-def fetch_json(url):
+def fetch_json(url: str):
+    """Fetch and decode JSON from an OpenF1 endpoint."""
     with urllib.request.urlopen(url) as response:
         return json.load(response)
 
 
-# 1. Get lap window
-laps = fetch_json(
-    f"https://api.openf1.org/v1/laps?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
-)
-lap = laps[LAP_INDEX]
-start = datetime.fromisoformat(lap["date_start"])
-end = start + timedelta(seconds=lap["lap_duration"])
-print(f"Lap {lap['lap_number']} | {lap['lap_duration']}s | {start} -> {end}")
+def resolve_session_and_driver(args):
+    """Resolve session metadata and driver metadata from OpenF1."""
+    if args.year and args.circuit:
+        country = urllib.parse.quote(args.circuit)
+        sess_type = urllib.parse.quote(args.session)
+        sessions = fetch_json(
+            f"https://api.openf1.org/v1/sessions?year={args.year}&country_name={country}&session_name={sess_type}"
+        )
+        if not sessions:
+            raise SystemExit(f"No OpenF1 session found for {args.year} {args.circuit} ({args.session})")
+        session_info = sessions[-1]
+        session_key = session_info["session_key"]
+    else:
+        session_key = args.session_key
+        sessions = fetch_json(f"https://api.openf1.org/v1/sessions?session_key={session_key}")
+        session_info = sessions[0] if sessions else {}
 
-# 2. Fetch car telemetry and location data
-car_data = fetch_json(
-    f"https://api.openf1.org/v1/car_data?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
-)
-position_data = fetch_json(
-    f"https://api.openf1.org/v1/location?session_key={SESSION_KEY}&driver_number={DRIVER_NUMBER}"
-)
+    if args.driver:
+        acronym = urllib.parse.quote(args.driver.upper())
+        drivers = fetch_json(
+            f"https://api.openf1.org/v1/drivers?session_key={session_key}&name_acronym={acronym}"
+        )
+        if not drivers:
+            raise SystemExit(f"Driver {args.driver} not found in session {session_key}")
+        driver_info = drivers[0]
+        driver_number = driver_info["driver_number"]
+    else:
+        driver_number = args.driver_number
+        drivers = fetch_json(
+            f"https://api.openf1.org/v1/drivers?session_key={session_key}&driver_number={driver_number}"
+        )
+        driver_info = drivers[0] if drivers else {}
 
-# 3. Filter both to Lap 11 and store parsed timestamps
-lap_data = []
-for sample in car_data:
-    t = datetime.fromisoformat(sample["date"])
-    if start <= t <= end:
-        sample["dt"] = t
-        lap_data.append(sample)
+    return session_key, driver_number, session_info, driver_info
 
-lap_positions = []
-for pos in position_data:
-    t = datetime.fromisoformat(pos["date"])
-    if start <= t <= end:
-        pos["dt"] = t
-        lap_positions.append(pos)
 
-print(f"Telemetry samples: {len(lap_data)} | Position samples: {len(lap_positions)}")
+def interpolate_position(dt: datetime, positions: list[dict]) -> tuple[int, int, int]:
+    """Linearly interpolate (x, y, z) between bracketing location samples."""
+    if not positions:
+        return 0, 0, 0
+    if dt <= positions[0]["dt"]:
+        p = positions[0]
+        return p["x"], p["y"], p["z"]
+    if dt >= positions[-1]["dt"]:
+        p = positions[-1]
+        return p["x"], p["y"], p["z"]
 
-# 4. Match each car sample to the nearest timestamped (x, y)
-for sample in lap_data:
-    nearest = min(
-        lap_positions,
-        key=lambda pos: abs((pos["dt"] - sample["dt"]).total_seconds()),
+    for idx in range(len(positions) - 1):
+        p0, p1 = positions[idx], positions[idx + 1]
+        if p0["dt"] <= dt <= p1["dt"]:
+            span = (p1["dt"] - p0["dt"]).total_seconds()
+            alpha = ((dt - p0["dt"]).total_seconds() / span) if span > 0 else 0.0
+            return (
+                int(round(p0["x"] + (p1["x"] - p0["x"]) * alpha)),
+                int(round(p0["y"] + (p1["y"] - p0["y"]) * alpha)),
+                int(round(p0["z"] + (p1["z"] - p0["z"]) * alpha)),
+            )
+
+    p = positions[-1]
+    return p["x"], p["y"], p["z"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Fetch F1 lap telemetry and metadata from OpenF1.")
+    parser.add_argument("--session-key", type=int, default=SESSION_KEY)
+    parser.add_argument("--driver-number", type=int, default=DRIVER_NUMBER)
+    parser.add_argument("--year", type=int, help="Season year (used with --circuit)")
+    parser.add_argument("--circuit", type=str, help="Country name matching OpenF1 (e.g. Belgium, Hungary, Italy)")
+    parser.add_argument("--session", type=str, default="Race", help="Session name (default: Race)")
+    parser.add_argument("--driver", type=str, help="3-letter driver acronym (e.g. VER, LEC)")
+    parser.add_argument("--lap", type=int, help="1-indexed lap number (overrides LAP_INDEX)")
+    args = parser.parse_args()
+
+    session_key, driver_number, session_info, driver_info = resolve_session_and_driver(args)
+
+    # 1. Get lap window
+    laps = fetch_json(
+        f"https://api.openf1.org/v1/laps?session_key={session_key}&driver_number={driver_number}"
     )
-    sample["x"] = nearest["x"]
-    sample["y"] = nearest["y"]
+    if args.lap is not None:
+        lap = next((item for item in laps if item.get("lap_number") == args.lap), None)
+        if lap is None:
+            raise SystemExit(f"Lap {args.lap} not found for driver {driver_number} in session {session_key}")
+    else:
+        lap = laps[LAP_INDEX]
 
-# 5. Export to CSV
-output_file = "data/track_driver_lap.csv"
-with open(output_file, "w", newline="") as file:
-    writer = csv.writer(file)
-    writer.writerow([
-        "date", "speed", "throttle", "brake", "rpm", "gear", "drs", "x", "y"
-    ])
+    start = datetime.fromisoformat(lap["date_start"])
+    duration = lap.get("lap_duration") or 0
+    end = start + timedelta(seconds=duration)
+    lap_num = lap["lap_number"]
+    print(f"Lap {lap_num} | {duration}s | {start} -> {end}")
+
+    # 2. Fetch car telemetry and location data (windowed with +/- 2s buffer for clean edge interpolation)
+    q_start = urllib.parse.quote((start - timedelta(seconds=2)).isoformat())
+    q_end = urllib.parse.quote((end + timedelta(seconds=2)).isoformat())
+    car_data = fetch_json(
+        f"https://api.openf1.org/v1/car_data?session_key={session_key}&driver_number={driver_number}&date>={q_start}&date<={q_end}"
+    )
+    position_data = fetch_json(
+        f"https://api.openf1.org/v1/location?session_key={session_key}&driver_number={driver_number}&date>={q_start}&date<={q_end}"
+    )
+
+    # 3. Filter car samples to lap window and parse timestamps
+    lap_data = []
+    for sample in car_data:
+        t = datetime.fromisoformat(sample["date"])
+        if start <= t <= end:
+            sample["dt"] = t
+            lap_data.append(sample)
+
+    lap_positions = []
+    for pos in position_data:
+        pos["dt"] = datetime.fromisoformat(pos["date"])
+        lap_positions.append(pos)
+    lap_positions.sort(key=lambda p: p["dt"])
+
+    print(f"Telemetry samples: {len(lap_data)} | Position samples: {len(lap_positions)}")
+
+    # 4. Linearly interpolate (x, y, z) per telemetry timestamp
     for sample in lap_data:
-        writer.writerow([
-            sample["date"],
-            sample["speed"],
-            sample["throttle"],
-            sample["brake"],
-            sample["rpm"],
-            sample["n_gear"],
-            sample["drs"],
-            sample["x"],
-            sample["y"],
-        ])
+        sample["x"], sample["y"], sample["z"] = interpolate_position(sample["dt"], lap_positions)
 
-print(f"Saved telemetry to {output_file}")
+    # 5. Export per-sample telemetry CSV
+    output_file = "data/track_driver_lap.csv"
+    with open(output_file, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["date", "speed", "throttle", "brake", "rpm", "gear", "drs", "x", "y", "z"])
+        for sample in lap_data:
+            writer.writerow([
+                sample["date"],
+                sample["speed"],
+                sample["throttle"],
+                sample["brake"],
+                sample["rpm"],
+                sample["n_gear"],
+                sample["drs"],
+                sample["x"],
+                sample["y"],
+                sample["z"],
+            ])
+    print(f"Saved telemetry to {output_file}")
+
+    # 6. Fetch weather + stint and export static lap metadata CSV
+    weather_list = fetch_json(f"https://api.openf1.org/v1/weather?session_key={session_key}")
+    w = (
+        min(weather_list, key=lambda r: abs((datetime.fromisoformat(r["date"]) - start).total_seconds()))
+        if weather_list
+        else {}
+    )
+
+    stints = fetch_json(
+        f"https://api.openf1.org/v1/stints?session_key={session_key}&driver_number={driver_number}"
+    )
+    stint = next(
+        (s for s in stints if (s.get("lap_start") or 0) <= lap_num <= (s.get("lap_end") or lap_num)),
+        {},
+    )
+    lap_start = stint.get("lap_start") or lap_num
+    tyre_age = (stint.get("tyre_age_at_start") or 0) + (lap_num - lap_start)
+
+    meta_file = "data/session_meta.csv"
+    with open(meta_file, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow([
+            "year", "circuit", "driver", "lap_number", "compound", "tyre_age",
+            "air_temp", "track_temp", "humidity", "pressure",
+            "rainfall", "wind_speed", "wind_direction",
+        ])
+        writer.writerow([
+            session_info.get("year") or 0,
+            session_info.get("country_name") or "",
+            driver_info.get("name_acronym") or "",
+            lap_num,
+            stint.get("compound") or "UNKNOWN",
+            tyre_age,
+            w.get("air_temperature") or 0,
+            w.get("track_temperature") or 0,
+            w.get("humidity") or 0,
+            w.get("pressure") or 0,
+            w.get("rainfall") or 0,
+            w.get("wind_speed") or 0,
+            w.get("wind_direction") or 0,
+        ])
+    print(f"Saved metadata to {meta_file}")
+
+
+if __name__ == "__main__":
+    main()

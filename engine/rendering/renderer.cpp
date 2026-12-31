@@ -1,6 +1,8 @@
 
 #include <iostream>
 #include <thread>
+#include <cmath>
+#include <algorithm>
 #include "renderer.h"
 #include "../telemetry/telemetry.h"
 
@@ -109,7 +111,7 @@ for (int dx = 0; dx < width; dx++)
     {
 
         
-        framebuffer[y+dy][x]=color+"│";
+        framebuffer[y+dy][x]=color+"│"+reset;
            framebuffer[y+dy][x+width-1]=color+"│"+reset;
         
     }
@@ -138,7 +140,7 @@ for (int dx = 0; dx < width; dx++)
 void speedBar(float speed, int x, int y)
 {
 
-    string red = "\033[38;5;160m";
+    string red = "\033[38;2;255;40;0m";
     string green  = "\033[32m";
     string yellow = "\033[33m";
     string reset  = "\033[0m";
@@ -181,7 +183,7 @@ for (int i = 0; i < 32; i++)
 
 void accelerationBar(float acceleration, int x, int y)
 {
-    string red = "\033[38;5;160m";
+    string red = "\033[38;2;255;40;0m";
     string green  = "\033[32m";
    
     string reset  = "\033[0m";
@@ -237,66 +239,196 @@ else if (acceleration <0)
 
 }
 
-//brake and throttle
-void inputBar(float input, int x, int y)
+//brake, throttle
+void inputBar(float input, int x, int y, const string& color)
 {
 
    
     string reset  = "\033[0m";
-    string color = "\033[38;5;123m";
+    string base_color = "\033[90m";
     int filled = (input/10);
 
 for (int i = 0; i < 10; i++)
 {
      if (i < filled)
      {
-        framebuffer[y][x + i] = color + "█" + reset; 
+        framebuffer[y][x + i] = color + "▄" + reset; 
      }
     else
     {
-        color = "\033[90m";
-        framebuffer[y][x + i] = color + "░" + reset; 
+        
+        framebuffer[y][x + i] = base_color + "▄" + reset; 
     }
     
 
 }
 }
 
+void rpmBar(float rpm, int x, int y)
+{
+    string red = "\033[38;2;255;40;0m";
+    string green  = "\033[38;2;0;255;0m";
+    string blue = "\033[38;2;0;120;255m";
+    string reset  = "\033[0m";
 
-void drawSpeedTrace(const vector<telemetryData>& telemetry, int i)  
+    string color;
+    string pixel;
+    
+
+
+int filled = ((rpm - 7500.0f) / 4500.0f) * 15;
+
+for (int i = 0; i < 15; i++)
+{
+    if (i<= 5)
+{
+    color = green;
+    
+}
+else if (i <=10)
+{
+    color = red;
+    
+}
+else
+{
+    color = blue;
+}
+
+    
+    if (i < filled)
+    {
+        pixel = "▰";
+        framebuffer[y][x + i] = color + pixel + reset;
+    }
+    else
+    {
+         pixel = "▱";
+        framebuffer[y][x + i] = "\033[90m"+pixel+reset;
+    }
+       
+}
+}
+
+
+void tyreState(int x, int y, const vector<telemetryData>& telemetry, int i, int brake)
+{
+    
+    float wear=(i*100.0f)/telemetry.size();
+    string orange = "\x1b[38;5;208m";
+    string red = "\033[38;2;255;40;0m";
+    string white = "\033[37m";
+    string reset  = "\033[0m";
+
+    string color;
+    string pixel="█";
+    
+
+    if(brake>85)
+    {
+        color = red;
+    }
+    else if(brake>50)
+    {
+        color = orange;
+    }
+    else if(brake>50)
+    {
+        color = white;
+    }
+    
+    if(wear>66.6)
+    {
+        pixel = "░";
+    }
+    else if (wear>33.3)
+    {
+        pixel = "▓";
+    }
+    
+
+    //left-front
+    framebuffer[y+1][x+1] = color + pixel + reset;
+
+    //right-front
+    framebuffer[y+1][x+6] = color + pixel + reset;
+
+
+    //left-bottom
+    framebuffer[y+3][x+1] = color + pixel + reset;
+
+    //right-front
+    framebuffer[y+3][x+6] = color + pixel + reset;
+}
+
+
+void drawSpeedTrace(const vector<telemetryData>& telemetry, int i, int x, int y,int width, int height)  
 
 {
 
+    int braille_map[4][2]={{0x01, 0x08},
+             {0x02, 0x10},
+             {0x04, 0x20},
+             {0x40, 0x80}};
 
     string color = "\033[36m";
     string reset  = "\033[0m";
 
-    int prevX = 0;
-    int prevY = 0;
-
-    for(int j = 0; j<=i; j ++)
-    {
-        int graph_x = 47 + (j * 69) / (telemetry.size() - 1);
-        float normalized = telemetry[j].speed / 400.0f;
-        int graph_y = 11 - int(normalized * 5);
-
-        string traceLine = color+"·"+reset;
-        if(j>0)
-        drawLine(prevX, prevY, graph_x, graph_y, traceLine);
-        if (j == i)
-        {
-            
-            framebuffer[graph_y][graph_x] = color + "●" + reset;
-        }
     
-        prevX=graph_x;
-        prevY=graph_y;
+    int cols = width - 6;
+    int rows = height - 2;
+    int span_y = (rows - 1) * 4;
+    int prevX = 0, prevY = 0;
+
+    vector<vector<int>> grid(rows, vector<int>(cols, 0));
+
+    if (telemetry.size() < 2) return;
+
+  
+    
+    for(int j = 0; j<=i; j+=2)
+    {
         
+        int px = (j * (cols * 2 - 1)) / (telemetry.size() - 1);
+        int py = span_y + 2 - int(round((telemetry[j].speed / 360.0f) * span_y));
+
+          
+
+        if (j > 0)
+            drawLine(prevX, prevY, px, py, grid);
+
+        prevX = px;
+        prevY = py;
+        
+    }
+
+    int curr_x = (i * (cols * 2 - 1)) / (telemetry.size() - 1);
+    int curr_y = span_y + 2 - int(round((telemetry[i].speed / 360.0f) * span_y));
+    
+
+    if (i > 0)
+        drawLine(prevX, prevY, curr_x, curr_y, grid);
+    
+    
+    
+
+    for (int cy = 0; cy < rows; cy++)
+{
+    for (int cx = 0; cx < cols; cx++)
+    {
+        if (grid[cy][cx] != 0)
+            framebuffer[y + cy][x + cx] = color + toUTF8(0x2800 + grid[cy][cx]) + reset;
     }
 }
 
 
-    
+
+    color = "\033[97m";
+    framebuffer[y + curr_y / 4][x + curr_x / 2] = color + "•" + reset;
+
+}
+
+
  
 string toUTF8(int cp)
 {
@@ -342,10 +474,10 @@ void drawLine(int x0, int y0, int x1, int y1, const string& pixel)
 
 }
 
-int grid[23][70] = {};
 
-//braile gfx
-void drawLine(int x0, int y0, int x1, int y1, int grid[23][70])
+
+//braile gfx line function
+void drawLine(int x0, int y0, int x1, int y1, vector<vector<int>>& grid)
 {
 
 int braille_map[4][2]={{0x01, 0x08},
@@ -363,7 +495,7 @@ int braille_char_offset = 0x2800;
     
     while(true)
     {
-          if (x0 >= 0 && x0 < 140 && y0 >= 0 && y0 < 92)
+          if (x0 >= 0 && x0 < grid[0].size() * 2 && y0 >= 0 && y0 < grid.size() * 4)
             grid[y0 / 4][x0 / 2] |= braille_map[y0 % 4][x0 % 2];
     
         int e2 = 2 * error;
@@ -387,68 +519,96 @@ int braille_char_offset = 0x2800;
 
 }
 
-void drawTrackTrace(const vector<telemetryData>& telemetry, int i, int x , int y)
+void drawTrackTrace(const vector<telemetryData>& telemetry, int i, int x, int y, int width, int height)
 {
-     
-int grid[23][70] = {};
-string cellColor[23][70] = {};
+    if (telemetry.size() < 2) return;
+
+    static vector<vector<string>> cached_track;
+    static int cached_w = -1, cached_h = -1;
+    static size_t cached_size = 0;
 
 
-     string color = "\033[90m";
-    string reset  = "\033[0m";
-
-    int prev_x = 0;
-    int prev_y = 0;
-    int first_x = 0;
-    int first_y=0;
-
-    float norm_x = float(telemetry[i].x - min_x) / (max_x - min_x);
-        float norm_y = float(telemetry[i].y - min_y) / (max_y - min_y);
-
-    int px = 139 - int(norm_y * 139);
-    int py = 71 - int(norm_x * 71);
-
-    //track
-    for(int j = 0; j<=telemetry.size()-1; j ++)
-    {
         
-        float norm_x = float(telemetry[j].x - min_x) / (max_x - min_x);
-        float norm_y = float(telemetry[j].y - min_y) / (max_y - min_y);
-
-        int jx = 139 - int(norm_y * 139);
-        int jy = 71 - int(norm_x * 71);
-
-       if (j == 0) { first_x = jx; first_y = jy; }
-        else        { drawLine(prev_x, prev_y, jx, jy, grid);}
+    
+    int rows = height - 4;
+    int cols = width - 4;
+    int px_w = cols * 2 - 1;
+    int px_h = rows * 4 - 1;
+    int elev_h = px_h / 6;
+    int map_h = px_h - elev_h;
 
     
 
-        prev_x=jx;
-        prev_y=jy;
-    }
-    drawLine(prev_x, prev_y, first_x, first_y, grid); 
-     
+    string color = "\033[97m";
+    string reset = "\033[0m";
 
+    float x_span = max(1, max_x - min_x);
+    float y_span = max(1, max_y - min_y);
+    float z_span = max(1, max_z - min_z);
 
-    for (int cy = 0; cy < 23; cy++)
+    int prev_x = 0, prev_y = 0, first_x = 0, first_y = 0;
+
+    if (cached_w != width || cached_h != height || cached_size != telemetry.size())
+{
+
+    vector<vector<int>> grid(rows, vector<int>(cols, 0));
+    cached_w = width;
+    cached_h = height;
+    cached_size = telemetry.size();
+    cached_track.assign(rows, vector<string>(cols, ""));
+    for (int j = 0; j < (int)telemetry.size(); j++)
     {
-        for (int cx = 0; cx < 70; cx++)
+        float nx = float(telemetry[j].x - min_x) / x_span;
+        float ny = float(telemetry[j].y - min_y) / y_span;
+        float nz = float(telemetry[j].z - min_z) / z_span;
+
+        int jx = px_w - int(ny * px_w);
+        int jy = px_h - int(nx * map_h) - int(nz * elev_h);
+
+        if (j == 0) 
+        { 
+            first_x = jx; first_y = jy; 
+        }
+        else       
+         { 
+            drawLine(prev_x, prev_y, jx, jy, grid);
+            //drawLine(prev_x, prev_y+2, jx, jy+2, grid);
+         }
+
+        prev_x = jx;
+        prev_y = jy;
+    }
+
+    drawLine(prev_x, prev_y, first_x, first_y, grid);
+    //drawLine(prev_x, prev_y+2, first_x, first_y+2, grid);
+    for (int cy = 0; cy < rows; cy++)
+    {
+        for (int cx = 0; cx < cols; cx++)
         {
             if (grid[cy][cx] != 0)
-                framebuffer[y + cy][x + cx] = color + toUTF8(0x2800 + grid[cy][cx]) + reset;
+                cached_track[cy][cx] = color + toUTF8(0x2800 + grid[cy][cx]) + reset;
         }
     }
+}
 
-    //car
+//saves to cache instead of redrawing
+for (int cy = 0; cy < rows; cy++)
+{
+    for (int cx = 0; cx < cols; cx++)
+    {
+        if (!cached_track[cy][cx].empty())
+            framebuffer[y + cy][x + cx] = cached_track[cy][cx];
+    }
+}
 
-   
+ 
+    float cnx = float(telemetry[i].x - min_x) / x_span;
+    float cny = float(telemetry[i].y - min_y) / y_span;
+    float cnz = float(telemetry[i].z - min_z) / z_span;
 
-    int car_px = 139 - int(norm_y * 139);
-    int car_py = 71 - int(norm_x * 71);
+    int car_px = max(0, min(px_w, px_w - int(cny * px_w)));
+    int car_py = max(0, min(px_h, px_h - int(cnx * map_h) - int(cnz * elev_h)));
 
-    framebuffer[y + car_py / 4][x + car_px / 2] = "\033[0;91m▪" + reset;
-
-        
-    } 
-
+    framebuffer[y + car_py / 4][x + car_px / 2] = "\033[0;91m●" + reset;
+}
 

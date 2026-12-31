@@ -15,11 +15,8 @@ string driver="VER";
 string track="MONZA";
 
 
-float max_speed;
-float min_speed;
-float average_speed;
 
-int min_x, max_x, min_y, max_y;
+
 
 
 
@@ -28,12 +25,15 @@ int min_x, max_x, min_y, max_y;
 
 //date,speed,throttle,brake,rpm,gear,drs,x,y
 
+float average_speed, max_speed, min_speed;
+int min_x, max_x, min_y, max_y, min_z, max_z;
+
 
 
 
 
 vector<telemetryData> telemetry;
-
+vector<sessionData> session;
 
 
 void parseCSV()
@@ -63,13 +63,12 @@ while (getline(file, line))
     string value;
 
     getline(ss, value, ',');
-    // value now contains first column: date
     string date_time=(value);
 
 
     getline(ss, value, ',');
-    // value now contains second column: speed
      int speed=stoi(value);
+
      getline(ss, value, ',');
     int throttle=stoi(value);
 
@@ -93,11 +92,94 @@ while (getline(file, line))
      getline(ss, value, ',');
     int y=stoi(value);
 
-    telemetry.push_back({date_time, speed, throttle, brake, rpm, gear, drs, 0.0f, x, y});
+    getline(ss, value, ',');
+    int z=stoi(value);
+
+    telemetry.push_back({date_time, speed, throttle, brake, rpm, gear, drs, 0.0f, x, y, z});
 
 }
 }
 
+
+
+void parseSessionCSV()
+{
+ifstream file("data/session_meta.csv");
+
+
+
+string line;
+
+
+getline(file, line);
+
+if (!file.is_open())
+    {
+        cerr << "...\n"; return; 
+    }
+
+
+
+while (getline(file, line))
+{
+   
+    if (line.empty()) continue;
+
+    stringstream ss(line);
+    string value;
+
+    /*
+    year,circuit,driver,lap_number,compound,tyre_age,air_temp,track_temp,humidity,pressure,rainfall,wind_speed,wind_direction
+2025,Belgium,VER,11,MEDIUM,9,17.5,25.9,82.0,965.1,0,1.9,355
+    
+    */
+     getline(ss, value, ',');
+     int year = stoi(value);
+
+     getline(ss, value, ',');
+    string circuit = value;
+
+     getline(ss, value, ',');
+     string driver = value;
+
+     getline(ss, value, ',');
+     string lap_number = value;
+
+     getline(ss, value, ',');
+     string compound = value;
+
+     getline(ss, value, ',');
+     int tyre_age = stoi(value);
+
+     getline(ss, value, ',');
+     float air_temp =stof(value);
+
+     getline(ss, value, ',');
+     string track_temp = value;
+
+     getline(ss, value, ',');
+     string humidity = value;
+
+     getline(ss, value, ',');
+     float pressure = stof(value);
+
+     getline(ss, value, ',');
+     int rainfall = stoi(value);
+
+     getline(ss, value, ',');
+     string wind_speed = value;
+
+     getline(ss, value, ',');
+     int wind_direction =stoi(value);
+
+
+session.push_back(
+    {year,circuit,driver,lap_number,compound,tyre_age,air_temp,track_temp,
+        humidity,pressure,rainfall,wind_speed,wind_direction});
+}
+
+
+}
 
 double convertDate(const string& date)
 {
@@ -129,42 +211,28 @@ void calculateTelemetry()
         min_y = telemetry[0].y;
         max_y = telemetry[0].y;
 
+        min_z = telemetry[0].z;
+        max_z = telemetry[0].z;
+
      for(int i =0; i<telemetry.size(); i++) 
     {    
         
 
      sum = sum + telemetry[i].speed;
     
+    min_speed = min(min_speed, (float)telemetry[i].speed);
+    max_speed = max(max_speed, (float)telemetry[i].speed);
+
+    min_x = min(min_x, telemetry[i].x);
+    max_x = max(max_x, telemetry[i].x);
+
+    min_y = min(min_y, telemetry[i].y);
+    max_y = max(max_y, telemetry[i].y);
+
+    min_z = min(min_z, telemetry[i].z);
+    max_z = max(max_z, telemetry[i].z);
 
 
-        if (telemetry[i].speed < min_speed) {
-            min_speed= telemetry[i].speed;
-        }
-        
-        if (telemetry[i].speed > max_speed) {
-            max_speed = telemetry[i].speed;
-        }
-
-
-
-        if (telemetry[i].x < min_x) {
-            min_x= telemetry[i].x;
-        }
-        
-        if (telemetry[i].x > max_x) {
-            max_x = telemetry[i].x;
-        }
-
-
-
-
-        if (telemetry[i].y < min_y) {
-            min_y= telemetry[i].y;
-        }
-        
-        if (telemetry[i].y > max_y) {
-            max_y = telemetry[i].y;
-        }
     
         if(i+1<telemetry.size()){
         double delta_time = convertDate(telemetry[i+1].date)-convertDate(telemetry[i].date);
@@ -178,9 +246,7 @@ void calculateTelemetry()
          telemetry[i].acceleration = 0.7f * telemetry[i - 1].acceleration + 0.3f * acceleration;
 
         }
-            
-         
-         
+
         }
 
     }
@@ -188,6 +254,7 @@ void calculateTelemetry()
 }
 
    
+
 
 
 
