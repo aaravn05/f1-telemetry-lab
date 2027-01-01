@@ -1,6 +1,9 @@
 import argparse
 import csv
 import json
+import os
+import subprocess
+import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
@@ -19,14 +22,26 @@ def fetch_json(url: str):
 def resolve_session_and_driver(args):
     """Resolve session metadata and driver metadata from OpenF1."""
     if args.year and args.circuit:
-        country = urllib.parse.quote(args.circuit)
         sess_type = urllib.parse.quote(args.session)
         sessions = fetch_json(
-            f"https://api.openf1.org/v1/sessions?year={args.year}&country_name={country}&session_name={sess_type}"
+            f"https://api.openf1.org/v1/sessions?year={args.year}&session_name={sess_type}"
         )
-        if not sessions:
-            raise SystemExit(f"No OpenF1 session found for {args.year} {args.circuit} ({args.session})")
-        session_info = sessions[-1]
+        aliases = {"great britain": "united kingdom", "uk": "united kingdom", "usa": "united states"}
+        target = aliases.get(args.circuit.strip().lower(), args.circuit.strip().lower())
+        matches = [
+            s for s in sessions
+            if target in (
+                (s.get("country_name") or "").lower(),
+                (s.get("circuit_short_name") or "").lower(),
+                (s.get("location") or "").lower(),
+            )
+        ]
+        if not matches:
+            available = ", ".join(
+                f"{s.get('circuit_short_name')} ({s.get('country_name')})" for s in sessions
+            )
+            raise SystemExit(f"No OpenF1 session found for '{args.circuit}' in {args.year}. Available: {available}")
+        session_info = matches[-1]
         session_key = session_info["session_key"]
     else:
         session_key = args.session_key
@@ -200,6 +215,22 @@ def main():
             w.get("wind_direction") or 0,
         ])
     print(f"Saved metadata to {meta_file}")
+
+    # 7. Export ML strategy predictions for the exact same OpenF1 session
+    strategy_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ml", "openf1_strategy.py")
+    strategy_script = os.path.normpath(strategy_script)
+    try:
+        sys.path.insert(0, os.path.dirname(strategy_script))
+        from openf1_strategy import export_openf1_strategy
+
+        count = export_openf1_strategy(session_key)
+        print(f"Saved {count} ML strategy predictions to data/strategy_predictions.csv")
+    except ImportError:
+        venv_py = os.path.join(os.getcwd(), ".venv", "bin", "python")
+        if os.path.exists(venv_py):
+            subprocess.run([venv_py, strategy_script, "--session-key", str(session_key)], check=True)
+        else:
+            print("Warning: pandas/scikit-learn not found; skipping data/strategy_predictions.csv update.")
 
 
 if __name__ == "__main__":

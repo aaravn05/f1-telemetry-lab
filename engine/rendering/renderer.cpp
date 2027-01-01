@@ -3,6 +3,7 @@
 #include <thread>
 #include <cmath>
 #include <algorithm>
+#include <cmath>
 #include "renderer.h"
 #include "../telemetry/telemetry.h"
 
@@ -15,8 +16,15 @@ int const height=50;
 int const width=120;
 
 
- string framebuffer[height][width];
+string framebuffer[height][width];
+ string orange = "\x1b[38;5;208m";
+    string red = "\033[38;5;160m";
+    string white = "\033[38;5;245m";
 
+    string green  = "\033[32m";
+    string blue = "\033[38;5;44m";
+     string yellow = "\033[33m";
+     string reset = "\033[0m";
 
 //emptyframebuffer and borders
 void setupFrame()
@@ -140,9 +148,9 @@ for (int dx = 0; dx < width; dx++)
 void speedBar(float speed, int x, int y)
 {
 
-    string red = "\033[38;2;255;40;0m";
-    string green  = "\033[32m";
-    string yellow = "\033[33m";
+   
+    
+   
     string reset  = "\033[0m";
 
     string color;
@@ -183,8 +191,7 @@ for (int i = 0; i < 32; i++)
 
 void accelerationBar(float acceleration, int x, int y)
 {
-    string red = "\033[38;2;255;40;0m";
-    string green  = "\033[32m";
+    
    
     string reset  = "\033[0m";
 
@@ -239,7 +246,6 @@ else if (acceleration <0)
 
 }
 
-//brake, throttle
 void inputBar(float input, int x, int y, const string& color)
 {
 
@@ -266,9 +272,7 @@ for (int i = 0; i < 10; i++)
 
 void rpmBar(float rpm, int x, int y)
 {
-    string red = "\033[38;2;255;40;0m";
-    string green  = "\033[38;2;0;255;0m";
-    string blue = "\033[38;2;0;120;255m";
+  
     string reset  = "\033[0m";
 
     string color;
@@ -315,9 +319,7 @@ void tyreState(int x, int y, const vector<telemetryData>& telemetry, int i, int 
 {
     
     float wear=(i*100.0f)/telemetry.size();
-    string orange = "\x1b[38;5;208m";
-    string red = "\033[38;2;255;40;0m";
-    string white = "\033[37m";
+   
     string reset  = "\033[0m";
 
     string color;
@@ -612,3 +614,36 @@ for (int cy = 0; cy < rows; cy++)
     framebuffer[y + car_py / 4][x + car_px / 2] = "\033[0;91m●" + reset;
 }
 
+
+
+void drawGForce(int x, int y, int width, int height, float acceleration)
+{
+int center_x = x + width/2;
+int center_y = y + height/2;
+for(int c = x+1; c<x+width-1; c++)
+{
+    framebuffer[center_y][c]="─";
+}
+
+
+for(int j = y+1; j<y+height-1; j++)
+{
+framebuffer[j][center_x]="│";
+}
+framebuffer[center_y][center_x]="┼";
+
+string color = red;
+
+float long_g = acceleration/9.80665;
+int y_offset = (abs(long_g)/2.0f) *(height/2 -1);
+
+if (acceleration > 0)
+{
+        framebuffer[center_y+y_offset][center_x] = color+"◉"+reset;
+    
+}
+else if (acceleration <0)
+{
+        framebuffer[center_y-y_offset][center_x] = color+"◉"+reset;
+}
+}

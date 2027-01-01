@@ -25,7 +25,7 @@ int main()
     parseCSV();
    parseStrategyCSV();
    parseSessionCSV();
-   vector<strategyData> driverStrategy = getDriverStrategy("Hungary", "VER"); 
+   vector<strategyData> driverStrategy = getDriverStrategy(session[0].circuit,session[0].driver); 
     calculateTelemetry();
 
 
@@ -56,7 +56,12 @@ int main()
     string xy_string = "x: "+to_string(telemetry[i].x)+" y: "+to_string(telemetry[i].y)+" z: "+to_string(telemetry[i].z);
     
     
-     int sIdx = (i * driverStrategy.size()) / telemetry.size();
+     int sIdx = 0;
+     int target_lap = stoi(session[0].lap_number);
+
+     for (int k = 0; k < (int)driverStrategy.size(); k++) {
+    if ((int)driverStrategy[k].lap_number == target_lap) { sIdx = k; break; }
+}
 
     setupFrame();
     
@@ -73,8 +78,8 @@ int center =sizeof("F1 TELEMETRY LAB")-1;
 drawText("F1 TELEMETRY LAB", 59-center/2, 1);
 
 
-string header = session[0].circuit + " | " + session[0].driver + " | " + session[0].lap_number + session[0].compound;
-center =sizeof(header)-1;
+string header = session[0].circuit + " | " + session[0].driver + " | " + session[0].lap_number +" | "+session[0].compound;
+center =header.size()-1;
 drawText(header, 59-center/2, 2);
 
 
@@ -88,7 +93,7 @@ drawText(header, 59-center/2, 2);
     
     
     
-dimensions live = {2,4,40,15};
+dimensions live = {2,4,38,15};
 drawBox(live.x, live.y, live.w, live.h);   
 drawText(" CAR TELEMETRY ", live.x+2, live.y);
 drawText("SPEED: " + speed_string + " KM/H", live.x+3, live.y+2);
@@ -107,7 +112,7 @@ drawText("SHIFT", live.x+20, live.y+9);
 
 
 
-dimensions speed = {44, 4, 74, 9};
+dimensions speed = {42, 4, 58, 9};
 drawBox(speed.x, speed.y, speed.w, speed.h);   
 drawText(" SPEED TRACE ", speed.x+2, speed.y);
 drawText("360", speed.x-1, speed.y+1);
@@ -117,24 +122,36 @@ drawText("0",   speed.x, speed.y+7);
 drawSpeedTrace(telemetry, i, speed.x+3, speed.y+1, speed.w, speed.h);
 
 
-dimensions driver ={44, 13, 30, 6};
+dimensions gforce ={100, 4, 18, 9};
+drawBox(gforce.x, gforce.y, gforce.w, gforce.h);
+drawText("G-FORCE", gforce.x+2, gforce.y);
+drawGForce(gforce.x, gforce.y, gforce.w, gforce.h,telemetry[i].acceleration);
+
+
+dimensions driver ={41, 13, 30, 6};
  drawBox(driver.x, driver.y, driver.w, driver.h);    
 drawText(" DRIVER ", driver.x+2, driver.y);
 drawText("Brake:    " + brake_string+" % ", driver.x+2, driver.y+1);
-inputBar(telemetry[i].brake, driver.x+18, driver.y+1, "\033[38;2;255;40;0m");
+inputBar(telemetry[i].brake, driver.x+18, driver.y+1, "\033[38;5;160m");
 drawText("Throttle: " + throttle_string+" % ", driver.x+2, driver.y+2);
-inputBar(telemetry[i].throttle, driver.x+18, driver.y+2, "\033[38;2;98;221;214m");
+inputBar(telemetry[i].throttle, driver.x+18, driver.y+2, "\033[38;5;44m");
 drawText("Gear: " + gear_string, driver.x+2, driver.y+3);
 drawText("DRS: " + drs_string, driver.x+2, driver.y+4);
 
 
-dimensions weather ={75, 13, 30, 6};
+dimensions weather ={71, 13, 29, 6};
 drawBox(weather.x, weather.y, weather.w, weather.h);   
 drawText(" WEATHER ", weather.x+2, weather.y);
 drawText("AIR: "+air_temp_string+"C"+ " | TRK:"+session[0].track_temp+"C", weather.x+2, weather.y+1);
-drawText("HUM: "+session[0].humidity+"%"+" | PRESS: "+pressure_string, weather.x+2, weather.y+2);
+drawText("HUM: "+session[0].humidity+"%"+" | PRS: "+pressure_string, weather.x+2, weather.y+2);
 drawText("WIND: "+session[0].wind_speed+"m/s "+cardinal, weather.x+2, weather.y+3);
 drawText("RAIN: "+rain_fall, weather.x+2, weather.y+4);
+
+
+
+
+
+
 
 
 
@@ -160,13 +177,17 @@ if (!driverStrategy.empty())
 }
 
 
-dimensions tyre ={54, 19, 12, 5};
+dimensions tyre ={54, 19, 20, 5};
 drawBox(tyre.x, tyre.y, tyre.w, tyre.h);
 drawText("TYRE ", tyre.x+4, tyre.y);
+drawText(session[0].compound, tyre.x+11, tyre.y+1);
+drawText("AGE: "+to_string(session[0].tyre_age+1), tyre.x+11, tyre.y+2);
 tyreState(tyre.x+2, tyre.y, telemetry, i, telemetry[i].brake);
 
 
-dimensions circuit ={2, 26, 74, 22};
+
+
+dimensions circuit ={2, 24, 73, 25};
 drawBox(circuit.x, circuit.y, circuit.w, circuit.h);   // CIRCUIT
 drawText(" CIRCUIT ", circuit.x+2, circuit.y);
 drawTrackTrace(telemetry, i, circuit.x+2, circuit.y+2, circuit.w, circuit.h);

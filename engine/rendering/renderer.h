@@ -25,3 +25,5 @@ void drawSpeedTrace(const std::vector<telemetryData>& telemetry, int i, int x, i
 
 
 void tyreState(int x, int y, const vector<telemetryData>& telemetry, int i, int brake);
+
+void drawGForce(int x, int y, int width, int height, float acceleration);
